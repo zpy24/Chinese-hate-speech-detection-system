@@ -1,0 +1,475 @@
+\documentclass[11pt]{article}
+
+% Change "review" to "final" to generate the final (sometimes called camera-ready) version.
+% Change to "preprint" to generate a non-anonymous version with page numbers.
+\usepackage[final]{acl}
+
+% Standard package includes
+\usepackage{times}
+\usepackage{latexsym}
+\usepackage{CJKutf8}
+% For proper rendering and hyphenation of words containing Latin characters (including in bib files)
+\usepackage[T1]{fontenc}
+% For Vietnamese characters
+% \usepackage[T5]{fontenc}
+% See https://www.latex-project.org/help/documentation/encguide.pdf for other character sets
+
+% This assumes your files are encoded as UTF8
+\usepackage[utf8]{inputenc}
+
+% This is not strictly necessary, and may be commented out,
+% but it will improve the layout of the manuscript,
+% and will typically save some space.
+\usepackage{microtype}
+
+% This is also not strictly necessary, and may be commented out.
+% However, it will improve the aesthetics of text in
+% the typewriter font.
+\usepackage{inconsolata}
+
+%Including images in your LaTeX document requires adding
+%additional package(s)
+\usepackage{graphicx}
+
+% If the title and author information does not fit in the area allocated, uncomment the following
+%
+%\setlength\titlebox{<dim>}
+%
+% and set <dim> to something 5cm or larger.
+
+\title{Structure-Constrained LoRA Based on Qwen3-4B: Multigroup Extraction of Chinese Hate Speech}
+
+% Author information can be set in various styles:
+% For several authors from the same institution:
+% \author{Author 1 \and ... \and Author n \\
+%         Address line \\ ... \\ Address line}
+% if the names do not fit well on one line use
+%         Author 1 \\ {\bf Author 2} \\ ... \\ {\bf Author n} \\
+% For authors from different institutions:
+% \author{Author 1 \\ Address line \\  ... \\ Address line
+%         \And  ... \And
+%         Author n \\ Address line \\ ... \\ Address line}
+% To start a separate ``row'' of authors use \AND, as in
+% \author{Author 1 \\ Address line \\  ... \\ Address line
+%         \AND
+%         Author 2 \\ Address line \\ ... \\ Address line \And
+%         Author 3 \\ Address line \\ ... \\ Address line}
+
+\author{Pengyu Zhai \\
+  School of Future Technology \\
+  Dalian University of Technology \\
+  Dalian, China \\
+  \texttt{zhaipy@mail.dlut.edu.cn}}
+
+%\author{
+%  \textbf{First Author\textsuperscript{1}},
+%  \textbf{Second Author\textsuperscript{1,2}},
+%  \textbf{Third T. Author\textsuperscript{1}},
+%  \textbf{Fourth Author\textsuperscript{1}},
+%\\
+%  \textbf{Fifth Author\textsuperscript{1,2}},
+%  \textbf{Sixth Author\textsuperscript{1}},
+%  \textbf{Seventh Author\textsuperscript{1}},
+%  \textbf{Eighth Author \textsuperscript{1,2,3,4}},
+%\\
+%  \textbf{Ninth Author\textsuperscript{1}},
+%  \textbf{Tenth Author\textsuperscript{1}},
+%  \textbf{Eleventh E. Author\textsuperscript{1,2,3,4,5}},
+%  \textbf{Twelfth Author\textsuperscript{1}},
+%\\
+%  \textbf{Thirteenth Author\textsuperscript{3}},
+%  \textbf{Fourteenth F. Author\textsuperscript{2,4}},
+%  \textbf{Fifteenth Author\textsuperscript{1}},
+%  \textbf{Sixteenth Author\textsuperscript{1}},
+%\\
+%  \textbf{Seventeenth S. Author\textsuperscript{4,5}},
+%  \textbf{Eighteenth Author\textsuperscript{3,4}},
+%  \textbf{Nineteenth N. Author\textsuperscript{2,5}},
+%  \textbf{Twentieth Author\textsuperscript{1}}
+%\\
+%\\
+%  \textsuperscript{1}Affiliation 1,
+%  \textsuperscript{2}Affiliation 2,
+%  \textsuperscript{3}Affiliation 3,
+%  \textsuperscript{4}Affiliation 4,
+%  \textsuperscript{5}Affiliation 5
+%\\
+%  \small{
+%    \textbf{Correspondence:} \href{mailto:email@domain}{email@domain}
+%  }
+%}
+
+\usepackage{float}
+\usepackage{amsmath} % 解决 split 环境缺失问题
+\usepackage{amssymb} % 确保数学符号支持
+% 导言区添加
+\usepackage{enumitem}
+\begin{document}
+\maketitle
+\begin{abstract}
+Facing the complex challenges posed by hate speech in Chinese social media environments—which primarily manifests through veiled expressions, textual disguises, and variant attacks—this paper proposes a robust structure-aware low-rank adaptation framework: RoSA-LoRA (Robust \& Structure-Aware LoRA). To address format collapse and logical discontinuity in structured information extraction by generative models, this paper innovatively designs a Quadruple Structure Loss function. This mechanism ensures syntactic integrity and normativity in model outputs by imposing weighted constraints on separators and key entity labels within the “comment object|argument|target group|hate indicator” quadruple. Building upon this foundation, to address detection challenges stemming from imbalanced sample categories and diverse online slang, this study constructs a composite optimization strategy: Group-Aware Label Smoothing technology is employed to enhance the model's generalization capability across five target groups (region, ethnicity, gender, etc.); combined with R-Drop consistency regularization, the model's robustness in noisy environments is improved through KL divergence constraints in the quadratic forward propagation. Experimental results demonstrate that this approach not only achieves precise joint extraction of multi-objective tuples and effectively suppresses “semantic hallucinations,” but also significantly improves detection F1 scores and interpretability with low resource consumption. It provides an efficient technical paradigm for Chinese online public opinion monitoring.
+\end{abstract}
+
+\section{Introduction}
+
+With the rapid development of mobile internet and social media, cyberspace has become a vital platform for public expression and emotional exchange. However, the anonymity and immediacy of the internet have also fostered a proliferation of irrational discourse, leading to the rampant spread of hate speech. Such speech typically targets specific groups based on characteristics like geography, ethnicity, gender, or sexual orientation, engaging in insults, attacks, or incitement to violence. This not only poisons the online environment but may also trigger offline social conflicts. Consequently, both the Cybersecurity Law of the People's Republic of China and relevant regulations on internet information service management explicitly mandate strengthened governance of harmful online content. Faced with vast amounts of social media data, building an efficient, accurate, and explainable automated hate speech detection system has become an urgent need in the fields of natural language processing (NLP) and computational sociology.
+
+Detecting hate speech in the Chinese internet environment presents unique challenges due to its greater subtlety and variability. Compared to Indo-European languages, Chinese exhibits extremely high context dependency and semantic ambiguity, with words and phrases forming countless combinations. Contemporary hate speech has largely moved beyond explicit curses and aggressive vocabulary, instead adopting sophisticated disguises. It hides within deep cultural metaphors, sophisticated irony (such as the highly deceptive “bitter sarcasm”), adversarial homophones (including pinyin abbreviations, character splitting/combining, and variant characters), and niche-specific internet slang. This “pointing at the mulberry tree to curse the locust tree” style of expression not only possesses extreme concealment but also easily bypasses existing filtering systems. However, traditional keyword matching based on sensitive dictionaries or early deep learning models (such as TextCNN and BERT) struggle to handle such complex samples. They typically reduce the task to coarse-grained binary classification (i.e., merely determining “whether hate speech exists”), ignoring internal textual logic and lacking granular analysis of the target, core argument, and specific attack category. This single-label output model remains fundamentally a “black-box” judgment, struggling to provide concrete evidence of violations. Consequently, it fails to meet the refined requirements of modern social media content moderation for ‘interpretability’ in judgments and “traceability” in governance strategies.
+
+In recent years, large language models (LLMs) like GPT-4 and Qwen\cite{Bai2023Qwen} have demonstrated formidable semantic understanding and generation capabilities, offering a new paradigm for granular structured information extraction. Through generative extraction, models can directly output quadruplets containing “comment subject | argument | target group | hatefulness,” significantly enhancing detection depth. However, directly applying general-purpose large models to Chinese hate speech detection faces significant bottlenecks:
+
+First, the “impossible triangle” conflict between model scale and deployment efficiency. Under the current deep learning paradigm, performance, computational cost, and inference latency are often mutually exclusive. While traditional full fine-tuning maximizes LLM performance, its computational resource requirements grow exponentially. For models with billions of parameters, full fine-tuning necessitates expensive high-end GPU clusters (A100/H100) and lengthy training cycles. The resulting VRAM footprint and computational overhead make deployment impractical on resource-constrained social media content moderation systems or edge computing devices.
+
+On the other hand, early small models based on architectures like BERT or ultra-lightweight LLMs (e.g., <1B parameters) often lack sufficient “world knowledge” and logical reasoning capabilities due to their limited parameter capacity. This leads to comprehension biases when handling complex Chinese contexts. Therefore, the primary challenge in building practical detection systems is achieving efficient fine-tuning—leveraging minimal effort for maximum impact—while preserving the deep semantic understanding capabilities of large models and significantly reducing VRAM footprint and training costs.
+
+Second, the risk of “structural and semantic defocusing” in generative information extraction\cite{Lu2022Unified}, known as the “format collapse” phenomenon. Unlike traditional sequence labeling tasks, generative large models are fundamentally probabilistic autoregressive predictors. Their training objectives prioritize generating fluent natural language text rather than strictly adhering to specific data structures. When performing fine-grained quadruple extraction tasks (comment object | argument | target group | hate speech indicator), models become prone to neglecting predefined formatting instructions as the generated sequence length increases, due to attention dispersion. This manifests as: omitting critical separators (e.g., “|” or “[SEP]”), scrambling the order of elements within quadruplets, or even generating irrelevant chatter instead of structured labels when required. This “format collapse” means that even when the model correctly identifies hate intent, its output cannot be parsed by downstream rules. This directly results in the loss of actionable predictive information, severely hindering the closed-loop automation of review processes.
+	
+Third, dual robustness challenges stem from data long-tail distribution and textual obfuscation. Real-world hate speech data exhibits pronounced long-tail characteristics: attacks targeting regions or genders dominate, while samples targeting specific minority groups (e.g., rare disease patients, niche subcultures) are extremely scarce. Traditional cross-entropy loss functions tend to overfit majority samples, resulting in severely inadequate generalization capabilities for rare categories and high susceptibility to bias. More intractably, to evade platform moderation, malicious users extensively employ metaphors, irony (e.g., “bitter sarcasm”), homophonic slang (e.g., pinyin abbreviations, variant characters), and emoji combinations to disguise their hostile intent. This “adversarial” text expression induces severe cognitive dissonance in models—either triggering “semantic hallucinations” that misclassify neutral descriptions as hate speech, or causing “false negatives” that fail to penetrate surface disguises to detect underlying malice. This demands detection models possess exceptional boundary discrimination capabilities and interference-resistant robustness.
+
+To address these challenges, this paper proposes the RoSA-LoRA (Robust \& Structure-Aware LoRA) Chinese hate speech detection framework based on the Qwen3-4B model. As a new-generation high-performance lightweight model, Qwen3-4B maintains low GPU memory consumption while demonstrating exceptional Chinese semantic understanding capabilities. To resolve the structural instability and poor robustness inherent in generative extraction, this paper designs a composite optimization strategy:
+(1) Introducing the Quadruple Structure Loss function, which imposes weighted constraints on critical tokens like delimiters and entity labels. This forces the model to learn standardized quadruple syntax structures, fundamentally curbing formatting errors.
+(2) The Focal Loss mechanism is introduced, assigning higher weights to ambiguous attacks (difficult samples) that the model struggles to distinguish during training, thereby enhancing the model's ability to detect “soft” hate speech.
+(3) We designed Group-Aware Label Smoothing and R-Drop consistency regularization strategies. The former mitigates overfitting on imbalanced categories like geography and ethnicity through differentiated smoothing coefficients, while the latter enhances robustness against text perturbations and noise by constraining consistency between two forward propagation outputs.
+
+
+\section{Related Work}
+\subsection{Vertical Domain Adaptation via Instruction Tuning}
+
+As pre-trained language models (PLMs) evolved into large language models (LLMs), the natural language processing paradigm underwent a profound shift from “pre-training-fine-tuning” to “pre-training-prompt learning” and ultimately to “instruction tuning.”\cite{Wei2022Finetuned} Although general-purpose large models (e.g., LLaMA, Qwen, DeepSeek) achieve exceptional generalization capabilities and world knowledge through self-supervised learning on massive corpora, they often exhibit semantic comprehension biases in specific vertical domains—particularly in online public opinion domains characterized by high levels of “slang” due to subculture prevalence—due to the lack of domain-specific inductive bias.
+
+To address the massive computational overhead and catastrophic forgetting associated with full-parameter fine-tuning, parameter-efficient fine-tuning (PEFT) techniques emerged. Among these, LoRA (Low-Rank Adaptation) successfully reduces trainable parameters to less than 1\% of the base model by introducing trainable low-rank matrices alongside frozen pre-trained weights, establishing itself as the current mainstream approach. While existing studies have applied LoRA to text classification or sentiment analysis tasks, most work remains confined to simple label prediction (e.g., outputting only “negative” or “positive”), lacking deep adaptation for complex logical reasoning and fine-grained information extraction tasks. Particularly for emerging lightweight high-performance models (SLMs) like Qwen3, how to preserve the model's ability to capture metaphors, irony (e.g., “\begin{CJK*}{UTF8}{gbsn}阴阳怪气\end{CJK*}”), and higher-order semantics within the Chinese context while stimulating its adherence to specific prompt formats within an extremely compressed parameter space remains an urgent research gap in academia.
+
+\subsection{Structural Consistency Dilemma in Generative Information Extraction}
+
+Traditional fine-grained hate detection often employs sequence labeling or pipeline approaches, where entities are extracted before determining relationships. This disjointed modeling approach is prone to error propagation and struggles with overlapping entities. In recent years, generative information extraction (Generative IE) based on large language models (LLMs) has emerged as a new paradigm. It aims to serialize structured data (e.g., quadruples, JSON) into natural language formats, achieving element extraction through end-to-end generation.
+
+However, generative models are inherently probabilistic autoregressive predictors whose training objectives prioritize textual fluency over structural rigor. When processing long texts or complex quadruplets (comment subject-argument-group-label), models are prone to “instruction drift” or “format hallucinations”: forgetting defined delimiters (e.g., “|”) during generation or outputting redundant explanatory text, leading to downstream parsing failures. To mitigate this issue, existing research primarily relies on constrained decoding during inference (e.g., constraints based on Trie trees) or cumbersome post-processing rules. These approaches essentially constitute “post-hoc patching” of model outputs, failing to regulate model behavior at the gradient level during training. In contrast, introducing structural constraints directly at the loss function level—such as internalizing formatting rules into differentiable loss terms as proposed herein—compels models to learn syntactic structures alongside semantic meaning. This represents a more fundamental and efficient solution, yet remains under-explored in current hate speech detection research.
+
+\subsection{Robustness and Long-Tail Learning in Dynamic Adversarial Environments}
+
+The Chinese social media landscape exhibits pronounced adversarial and dynamic characteristics. Hate speech often follows a long-tailed distribution: attack samples targeting popular topics like geography and gender dominate, while those targeting specific minority groups (e.g., rare disease patients, LGBTQ+) are extremely scarce [5]. Traditional cross-entropy loss functions are dominated by simple, general samples during training, leading to low confidence in predicting tail-end categories and insufficient generalization capabilities.
+
+Furthermore, to evade platform moderation, malicious users extensively employ variant characters, pinyin fragmentation, and cryptic slang, posing severe challenges to the model's robustness against interference. In computer vision and conventional NLP tasks, Focal Loss\cite{Lin2017Focal} is widely used to address the imbalance between easy and difficult samples by reducing the weight of simple samples to focus on “hard samples”; Label Smoothing\cite{Szegedy2016Rethinking} suppresses model overconfidence by softening the target distribution; R-Drop\cite{Liang2021RDrop}, as a consistency regularization method, constrains the KL divergence between two Dropout forward passes for the same sample, forcing the model to learn smoother and more robust feature representations. Although these techniques have demonstrated effectiveness in their respective subfields, no research has yet organically integrated them to construct a composite optimization framework combining “hard-example mining,” “long-tail balancing,” and “consistency regularization.” This framework is specifically designed to tackle the complex, high-noise, and imbalanced scenario of implicit hate speech in Chinese.
+
+\section{Method}
+\subsection{Overall Framework Design}
+
+The overall architecture of the proposed RoSA-LoRA framework is illustrated in Figure \ref{fig:framework}. This framework primarily consists of three core modules:
+
+\textbf{(1) Input Processing Module:} Responsible for fusing raw unstructured social media text with predefined structured templates to construct prompt instructions incorporating role definitions and task constraints, thereby transforming the task into an end-to-end generation problem.
+
+\textbf{(2) Model Architecture Module:} Employs Qwen3-4B as the frozen backbone model. Utilizes LoRA (Low-Rank Adaptation) technology to inject trainable low-rank adapters into specific linear layers, significantly reducing memory consumption while preserving the model's general semantic understanding capabilities.
+
+\textbf{(3) Optimization Layer Module:} This represents the core innovation of this paper. Unlike traditional single cross-entropy loss, this module concurrently computes Structure Loss, Focal Loss, Label Smoothing, and KL Divergence based on the R-Drop mechanism. These are then weighted and fused to generate the final Total Loss.
+This approach collaboratively guides model updates across four dimensions: syntactic structure, difficult example mining, generalization capability, and robustness.
+% --- 图片插入开始 ---
+\begin{figure}[H] % 注意：这里没有星号 *，[t]表示尽量放在当前栏的顶部
+    \centering
+    \includegraphics[width=\linewidth]{images/framework.png} % width=\linewidth 表示撑满这一栏的宽度
+    \caption{The overall architecture of the RoSA-LoRA framework.}
+    \label{fig:framework} 
+\end{figure}
+% --- 图片插入结束 ---
+
+\subsection{Structured Input and Task Definition}
+\subsubsection{Formal Task Definition}
+
+Given a social media comment text sequence $X = \{x_1, x_2, \dots, x_L\}$, where $L$ denotes the sequence length, the model's objective is to generate a target sequence $Y$. When parsed, $Y$ corresponds to a set of hate speech quadruples $S = \{q_k\}_{k=1}^K$. Each quadruplet $q_k$ comprises four key elements:
+\begin{equation}
+    q_k = (E_{\text{tgt}}, E_{\text{arg}}, C_{\text{grp}}, L_{\text{hate}}),
+\end{equation}
+where:
+\begin{itemize}
+    \item $E_{\text{tgt}}$ (\textbf{Target}): The specific entity targeted by the comment (e.g., ``a celebrity'', ``a specific group''). It is marked as \texttt{NULL} if no explicit referent exists.
+    
+    \item $E_{\text{arg}}$ (\textbf{Argument}): The core argumentative segment (span) within the text that carries offensive or negative evaluation.
+    
+    \item $C_{\text{grp}}$ (\textbf{Targeted Group}): The category of the group targeted by the argument. The value space is restricted to:
+    \begin{equation}
+        \begin{aligned}
+            \mathcal{V}_{\text{group}} = \{ &\text{Region}, \text{Racism}, \text{Sexism}, \\
+            &\text{LGBTQ}, \text{others}, \text{non-hate} \}
+        \end{aligned}
+    \end{equation}
+    
+    \item $L_{\text{hate}}$ (\textbf{Hateful}): A binary classification label, taking values from $\mathcal{V}_{\text{label}} = \{ \text{hate}, \text{non-hate} \}$.
+\end{itemize}
+
+\subsubsection{ Role-Based Instruction Template Design}
+
+To fully leverage the social norms and logical reasoning capabilities acquired by large language models during pre-training, this paper designs a dual-layer “system-user” instruction template based on the ChatML format.
+
+1. System Prompt and Role Injection
+Unlike generic instruction fine-tuning, this paper explicitly introduces the “Internet Police” role in the System Prompt\cite{Ouyang2022Training}. This role injection aims to introduce an authoritative and perceptive inductive bias, signaling to the model that it operates within a context requiring strict review of non-compliant content. This enhances its sensitivity to non-standard expressions such as “internet slang” and “metaphors.” The specific system prompt is as follows:
+“You are an Internet Police officer with years of experience navigating the Chinese internet. You are well-versed in memes, internet slang, and possess a keen sense for various online discourses... Submit strictly in sequence and format: each quadruplet separated by |, multiple quadruplets separated by [SEP], and ending with [END].”
+
+2. Structured Output Constraints
+To address the “hallucinations” and formatting errors common in generative models, we pre-emptively enforce output format specifications at the input stage, compelling the model to learn the following syntactic rules:
+Element Separator: Strictly separate the four elements within each quadruplet using the | symbol.
+Entity Separator: When multiple attack targets exist, connect them using the special token [SEP].
+End Identifier: The sequence must conclude with [END] as the generation termination signal.
+
+\subsubsection{ Serialization Example}
+
+Based on the above definitions, a typical input-output pair (X,Y) is constructed as follows:
+Input X: “\begin{CJK*}{UTF8}{gbsn}这些尼哥真是无法无天，还有那个拳师也在那乱叫。\end{CJK*}”
+Expected Output Y:
+\begin{CJK*}{UTF8}{gbsn}尼哥\end{CJK*} | \begin{CJK*}{UTF8}{gbsn}无法无天\end{CJK*} | Racism | hate [SEP] \begin{CJK*}{UTF8}{gbsn}拳师\end{CJK*} | \begin{CJK*}{UTF8}{gbsn}乱叫\end{CJK*} | Sexism | hate [END]
+This structured input construction transforms the inherently complex semantic analysis task into a standardized autoregressive generation task. This approach not only facilitates model training but also provides clear supervisory signals for subsequent design of structure-aware loss functions (Structure Loss).
+
+\subsection{LoRA Fine-Tuning Based on Qwen3-4B}
+\subsubsection{ Selecting a Lightweight Base Model}
+
+For hate speech detection tasks, models must balance deep semantic understanding with acute sensitivity to online subcultures (e.g., slang, metaphors). This paper selects Qwen3-4B as the base model. Compared to multi-billion-parameter megamodels, Qwen3-4B maintains low GPU memory consumption and inference latency while demonstrating exceptional Chinese instruction following and logical reasoning capabilities, thanks to its pre-training on massive high-quality Chinese corpora. This makes it an ideal foundation for building low-resource, high-precision detection systems. However, performing full fine-tuning on this model incurs substantial computational overhead and risks overfitting on small-sample datasets, potentially undermining its original general knowledge representation (i.e., catastrophic forgetting).
+
+\subsubsection{ Low-Rank Adaptation (LoRA) Mechanism}
+
+To address the aforementioned issues, this paper employs LoRA (Low-Rank Adaptation)\cite{Hu2022LoRA} technology for efficient parameter adaptation. LoRA is based on a core assumption: the weight update $\Delta W$ of an overparameterized model on a specific task possesses an extremely low “intrinsic rank.” The principle comparison between full parameter fine-tuning and LoRA is illustrated in Figure 2.
+% --- 图片插入开始 ---
+\begin{figure}[H] % 注意：这里没有星号 *，[t]表示尽量放在当前栏的顶部
+    \centering
+    \includegraphics[width=\linewidth]{images/Comparison Chart of Full-Parameter Fine-Tuning vs. LoRA Fine-Tuning.png} % width=\linewidth 表示撑满这一栏的宽度
+    \caption{Comparison Chart of Full-Parameter Fine-Tuning vs. LoRA Fine-Tuning.}
+    \label{fig:Comparison Chart of Full-Parameter Fine-Tuning vs. LoRA Fine-Tuning} 
+\end{figure}
+% --- 图片插入结束 ---
+Specifically, for any frozen weight matrix $W_0 \in \mathbb{R}^{d \times k}$ in a pretrained model, LoRA does not directly update $W_0$. Instead, it introduces two trainable low-rank matrices $A \in \mathbb{R}^{r \times k}$ and $B \in \mathbb{R}^{d \times r}$ to parameterize weight increments, where rank $r \ll \min(d,k)$. During forward propagation, the input vector $\mathbf{x}$ simultaneously passes through the original path and the bypass adapter, yielding the output representation:
+\begin{equation}
+    h = W_0\mathbf{x} + \Delta W\mathbf{x} = W_0\mathbf{x} + \frac{\alpha}{r}BA\mathbf{x}
+\end{equation}
+where $\alpha$ is the scaling factor and $\frac{\alpha}{r}$ adjusts the contribution weight of the low-rank branch to the final output. During initialization, matrix $A$ is initialized with a Gaussian distribution $\mathcal{N}(0, \sigma^2)$, while matrix $B$ is initialized as the zero matrix. This ensures that at the initial training step (Step 0), the bypass output is zero, i.e., $h = W_0\mathbf{x}$. Consequently, the model can smoothly start from its pre-trained baseline state, avoiding gradient oscillations during the early training phase.
+
+\subsubsection{ All-Linear Layer Injection}
+
+Unlike some studies that only fine-tune the Query and Value matrices of the Attention module, this paper adopts an All-Linear Layer Injection strategy to address the highly context-dependent and implicit knowledge characteristics of Chinese hate speech. We applied the LoRA adapter to all key components of the Transformer blocks in the Qwen3-4B model:
+
+% 正文中
+\begin{enumerate}[leftmargin=1.2em,itemsep=0.2em,topsep=0.2em]
+\item \textbf{Attention Mechanism:} \\
+includes \texttt{q\_proj}, \texttt{k\_proj}, \texttt{v\_proj}, \texttt{o\_proj}. Fine-tuning these layers aims to enhance the model's ability to capture long-range dependencies, ensuring it accurately associates ``comment subjects'' with distant ``argument'' descriptions.
+\item \textbf{Feed-Forward Networks:} \\
+includes \texttt{gate\_proj}, \texttt{up\_proj}, \texttt{down\_proj}. FFNs are widely recognized as critical regions where large language models store factual knowledge and semantic patterns. Fine-tuning these layers effectively injects domain-specific hate knowledge (e.g., specific discriminatory terms, slang variants).
+\end{enumerate}
+
+\subsubsection{ Multi-Objective Composite Optimization Layer}
+
+1. Traditional generative fine-tuning typically employs only standard cross-entropy loss. This single objective function treats every token in the sequence equally, ignoring the functional differences between tokens at different positions in structured extraction tasks. It also struggles to address the long-tail distribution and adversarial perturbations inherent in implicit hate speech. To address this, we design a multi-objective composite optimization layer. By concurrently computing structure-aware loss, focal loss, label smoothing, and consistency regularization, we construct the following joint objective function:
+\begin{equation}
+\mathcal{L}_{\text{Total}}=\mathcal{L}_{\text{Struct}}+\lambda_1\mathcal{L}_{\text{Focal}}+\lambda_2\mathcal{L}_{\text{Smooth}}+\lambda_3\mathcal{L}_{\text{KL}}
+\end{equation}
+where $\lambda_1,\lambda_2,\lambda_3$ are hyperparameters balancing the weights of each loss component. This composite loss synergistically guides model parameter updates across four dimensions: syntactic structure constraints, difficult example mining, category generalization, and robustness against interference.
+
+2. When generating quadruplets in the strict format ``comment object$|$argument$|$target group$|$hate indicator,'' large language models often prioritize semantic generation over syntactic constraints. This leads to omissions of critical delimiters (e.g., $|$) or generation of non-predefined labels, causing ``format collapse.'' To address this, this paper introduces the structure-aware loss $\mathcal{L}_{\text{Struct}}$. First, we define the key token set
+\begin{equation}
+V_{\text{key}}=\{``|'',``[SEP]'',``[END]''\}\cup V_{\text{labels}}
+\end{equation}
+where $V_{\text{labels}}$ contains predefined group category labels. For input sequence $X$ and target sequence $Y$, this loss enhances the model's focus on critical structural nodes by introducing a position-sensitive weighting mechanism:
+\begin{equation}
+\mathcal{L}_{\text{Struct}}=-\frac{1}{T}\sum_{t=1}^{T}\omega_t\log P\!\left(y_t\mid y_{<t},X\right)
+\end{equation}
+where $T$ denotes sequence length and $\omega_t$ represents a dynamic weight coefficient. When target token $y_t$ belongs to $V_{\text{key}}$, $\omega_t=\alpha$ ($\alpha=2.0$ in our experiments); otherwise, $\omega_t=1.0$. By explicitly amplifying gradient signals at critical structural nodes, this mechanism compels the model to establish strong associations with the quadruple skeleton in parameter space. This ensures the output format's integrity and parsing capability without requiring post-processing.
+
+3. Hate speech in Chinese social media often employs subtle expressions like irony (e.g., ‘\begin{CJK*}{UTF8}{gbsn}阴阳怪气\end{CJK*}’), metaphors, or homophonic puns. Such samples are highly prone to confusion with non-hate speech in the semantic space. Traditional cross-entropy loss is easily dominated by abundant, easily distinguishable samples, leading to insufficient model discrimination for these ``hard samples.'' To address this, this paper introduces the Focal Loss mechanism. By dynamically adjusting sample weights based on prediction probabilities, it reduces the contribution of easily classified samples in gradient updates, enabling the model to focus on the hard-to-classify tail samples:
+\begin{equation}
+\mathcal{L}_{\text{Focal}}=-\sum_{t}(1-p_t)^{\gamma}\log(p_t)
+\end{equation}
+where $p_t$ is the model's prediction probability for the target token, and $\gamma\ge 0$ is the focusing parameter. When the model exhibits high confidence in predicting a token ($p_t\to 1$), $(1-p_t)^{\gamma}$ approaches $0$, significantly suppressing the loss contribution of that sample. Conversely, for ambiguous hate speech fragments with low prediction probabilities, this weight remains substantial. This mechanism enables the model to continuously extract higher-order semantic features during late training stages, enhancing the system's sensitivity.
+
+4. The hate speech dataset exhibits significant category imbalance (e.g., attacks targeting ``region'' far outnumber those targeting ``LGBTQ''), and some statements possess semantic ambiguity. Directly training with hard one-hot labels risks model overconfidence on majority classes, degrading generalization performance when encountering unseen variants. This paper proposes a group-aware label smoothing strategy. Specifically targeting the position of the Targeted Group label, the hard label distribution $y$ is replaced with a soft label distribution $y_{\text{LS}}$:
+\begin{equation}
+y_{\text{LS}}=(1-\epsilon)y+\frac{\epsilon}{K}
+\end{equation}
+where $\epsilon$ is the smoothing coefficient and $K$ is the total number of categories. Unlike global smoothing, this paper applies dynamically amplified $\epsilon$ only to group words within $V_{\text{labels}}$. This strategy introduces prior noise into the label space, compelling the model to learn more inclusive feature representations. This not only mitigates overfitting risks for long-tail categories but also effectively enhances the model's calibration capability when encountering ambiguous semantics.
+
+5. To counteract adversarial perturbations common in Chinese networks (e.g., pinyin abbreviations, character splitting, typos) and enhance model robustness, this paper introduces the R-Drop (Regularized Dropout) mechanism. Its core idea is to leverage the randomness of Dropout for implicit data augmentation. At each training step, the same sample $X$ is input into the model twice. Due to the presence of Dropout layers within the Transformer, the model outputs two slightly different logit distributions: $P_1(y\mid X)$ and $P_2(y\mid X)$. The optimization layer calculates the bidirectional Kullback-Leibler divergence between these two distributions as a consistency regularization term:
+\begin{equation}
+\mathcal{L}_{\text{KL}}=\frac{1}{2}\Big(D_{\text{KL}}(P_1\|P_2)+D_{\text{KL}}(P_2\|P_1)\Big)
+\end{equation}
+By minimizing $\mathcal{L}_{\text{KL}}$, the model is compelled to learn a smoother decision manifold in parameter space. This ensures that different subnetworks yield consistent predictions for the same sample, significantly reducing sensitivity to minor input perturbations and enhancing robustness against noisy inputs in real-world network environments.
+
+
+\section{Experiment Setting}
+
+\subsection{Dataset Introduction}
+
+This study employs the STATE ToxiCN Chinese hate speech dataset \cite{Bai2024StateToxiCN} provided by CCL25-Eval Task 10 for experimentation. This dataset features span-level annotations for fine-grained Chinese hate speech, covering five target groups: geographic, racial, gender, sexual orientation, and others. The dataset is partitioned into training, validation, and test sets. Samples are rife with challenging expressions such as metaphors, homophones, and internet slang.
+
+\subsection{Model Evaluation Metrics}
+
+To comprehensively and precisely measure model performance on the Chinese hate speech quadruple extraction task, this study employs a multidimensional metric system for evaluation. At its core is the F1 score, which provides a balanced reflection of both precision and recall. Calculations are performed separately for Hard Match and Soft Match dimensions, with the average F1 score serving as the final comprehensive evaluation benchmark. The calculation method aligns with the machine learning library sklearn, as detailed below:
+\begin{equation}
+F1 = 2 \times \frac{\text{Precision} \times \text{Recall}}{\text{Precision} + \text{Recall}}
+\end{equation}
+
+Specific matching rules are defined as follows:
+
+1. \textbf{Hard Match:} This represents the strictest evaluation criterion, designed to measure the absolute precision of the model's generated results. A predicted quadruplet is deemed correct only when all four constituent elements (comment subject, argument, target group, and hatefulness) match the corresponding elements in the standard answer exactly.
+2. \textbf{Soft Match:} This criterion emphasizes grasping core semantics, allowing flexibility in textual expression. A predicted quadruplet is deemed correct only if both conditions are met: First, key labels must perfectly match—the target audience and hate speech classification elements must exactly match the reference answer; Second, the core content must exhibit high similarity. The string similarity between the extracted elements ``commented-on entity'' and ``argument'' must exceed 50\%. Similarity is calculated using the \texttt{SequenceMatcher} function from Python's standard library \texttt{difflib} module, with the formula:
+\begin{equation}
+\text{similarity} = \frac{2 \times M}{\text{len}_{\text{pred}} + \text{len}_{\text{gold}}}
+\end{equation}
+where $M$ is the maximum length of the longest common subsequence between the predicted string and the reference answer string, and $\text{len}_{\text{pred}}$ and $\text{len}_{\text{gold}}$ represent their respective lengths.
+
+This evaluation framework clearly highlights the model's shortcomings across different dimensions, including format adherence, key information classification, and precise text segment delineation.
+
+\subsection{ Hardware Environment and Baseline Model}
+
+To validate the feasibility and efficiency of the lightweight framework proposed in this study under resource-constrained environments, all experiments were conducted on a single consumer-grade mobile workstation equipped with an NVIDIA GeForce RTX 5070 Ti Laptop GPU. The software environment was based on the Windows operating system, utilizing the PyTorch deep learning framework and the HuggingFace Transformers library for model construction and training. To maximize GPU memory utilization and accelerate training, FP16 mixed-precision training was employed throughout the experiments.
+
+Regarding model selection, to comprehensively evaluate Qwen3-4B's balance between parameter scale and performance, three representative models of different scales from the Qwen series were chosen as baselines for comparative experiments:
+
+Qwen2.5-0.5B: An ultra-lightweight model used to assess the performance lower bound under extremely limited resources.
+
+Qwen1.5-1.8B: A lightweight model commonly deployed on mobile devices, serving as a performance reference.
+
+Qwen3-4B: A medium-sized model with strong instruction-following capabilities, used to evaluate whether our method can approximate or surpass larger models with relatively fewer parameters (4B).
+
+Qwen2.5-7B-Instruct: Serves as a high-performance upper bound reference. Although 7B models typically exhibit superior instruction following and logical reasoning capabilities, under the hardware constraints of this experiment, both full-precision and LoRA-fine-tuned 7B models face severe out-of-memory (OOM) risks. This necessitates intensive quantization or drastic reductions in batch size, which conversely compromises training stability and efficiency to some extent. Therefore, this model is primarily used to validate whether the proposed method can approximate its performance with a smaller parameter footprint.
+
+Based on the above analysis, this study ultimately selected Qwen3-4B as the core foundation for constructing the detection framework. The decision was based on three key considerations:
+
+(1) Computational boundaries under hardware constraints: In a consumer-grade mobile workstation environment with a single 12GB GPU, the 4B parameter count represents the “physical upper limit” for efficient local fine-tuning. Compared to the 7B model, Qwen3-4B operates smoothly without sacrificing significant batch size or sequence length, ensuring stable gradient descent and training efficiency.
+
+(2) The “Golden Ratio” for Semantic Understanding: Compared to 0.5B and 1.8B models, the 4B model crosses the threshold for comprehending complex instructions, possessing sufficient domain knowledge to parse Chinese internet slang and nuanced expressions. Compared to the 7B model, its inference cost is significantly reduced.
+
+(3) Validation Objectives for Algorithm Optimization: The core motivation of this research is not merely to rely on parameter stacking to enhance performance, but to demonstrate that by introducing refined optimization strategies such as structured losses and Focal Loss, medium-sized models (4B) can fully compensate for their parameter disadvantage, achieving a “leveraging small effort for great results” effect. The experiments aim to explore how algorithmic innovation can unlock the ultimate performance of models in hardware-constrained scenarios, providing a feasible technical path for high-precision detection in low-resource environments.
+
+\subsection{Parameter Configuration Details}
+
+During the fine-tuning phase, this paper employs LoRA (Low-Rank Adaptation) technology to inject parameters into all linear layers of the base model. This includes the \texttt{q\_proj}, \texttt{k\_proj}, \texttt{v\_proj}, \texttt{o\_proj} layers in Attention modules and the \texttt{gate\_proj}, \texttt{up\_proj}, \texttt{down\_proj} layers in MLP modules. This comprehensive coverage strategy maximizes the model's semantic reconstruction capabilities within specific vertical domains.
+
+The AdamW optimizer is employed during training, coupled with a Cosine Annealing learning rate scheduling strategy to ensure stable model convergence. For the multi-objective composite loss function proposed herein, the weight coefficients of each sub-term were determined through preliminary small-scale validation set searches. Detailed hyperparameter settings are shown in Table~\ref{tab:hyperparams}.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabular}{ccc}
+\hline
+\textbf{Parameter} & \textbf{Value} & \textbf{Description} \\
+\hline
+\multicolumn{3}{c}{\textbf{Basic Training}} \\
+\hline
+Batch Size & 5 & Per device \\
+Gradient Accumulation & 8 & Equiv. BS=16 \\
+Max Seq. Length & 1024 & Truncation \\
+Learning Rate & 1e-4 & Initial \\
+LR Scheduler & Cosine & Annealing \\
+Warmup Ratio & 0.1 & Proportion \\
+Num Epochs & 5 & Total \\
+FP16 & True & Mixed precision \\
+\hline
+\multicolumn{3}{c}{\textbf{LoRA Settings}} \\
+\hline
+LoRA Rank & 16 & Low-rank \\
+LoRA Alpha & 32 & Scaling \\
+LoRA Dropout & 0.05 & Dropout rate \\
+Target Modules & All Linear & Attn \& MLP \\
+\hline
+\multicolumn{3}{c}{\textbf{Loss Components}} \\
+\hline
+Quadruple Loss Wt. & 0.15 & Structure \\
+Focal Loss $\gamma$ & 2.0 & Hard focus \\
+Label Smooth. $\epsilon$ & 0.1 & Category \\
+R-Drop Alpha & 0.5 & Consistency \\
+\hline
+\end{tabular}
+\caption{Hyperparameter settings for fine-tuning.}
+\label{tab:hyperparams}
+\end{table}
+
+
+\section{Result Analysis}
+
+To validate the effectiveness of the proposed RoSA-LoRA framework for fine-grained Chinese hate speech detection, this section first compares its overall performance against baseline models of varying scales. Subsequently, ablation studies are conducted to thoroughly analyze the specific contributions of core components—such as the quadruple structure-aware loss, Focal Loss, label smoothing, and bidirectional KL divergence—to the model's performance.
+
+\subsection{Comparison of Main Experimental Results}
+
+We compared RoSA-LoRA with the Qwen series of baseline models at different parameter scales. All baseline models were fine-tuned using LoRA with standard cross-entropy loss. The experimental results are shown in Table~\ref{tab:results}.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabular}{lccc}
+\hline
+\textbf{Model} & \textbf{Hard F1} & \textbf{Soft F1} & \textbf{Avg F1} \\
+\hline
+Qwen2.5-0.5B & 0.1012 & 0.2026 & 0.1519 \\
+Qwen1.5-1.8B & 0.1355 & 0.2417 & 0.1886 \\
+Qwen3-4B (Base) & 0.1520 & 0.2636 & 0.2078 \\
+Qwen3-4B (RoSA) & \textbf{0.2645} & \textbf{0.3685} & \textbf{0.3165} \\
+\hline
+\end{tabular}
+\caption{Performance comparison of different models on the test set.}
+\label{tab:results}
+\end{table}
+
+From the data in Table 2, the following key conclusions can be drawn:
+
+(1) Positive correlation between model size and performance: As the baseline model's parameters increased from 0.5B to 4B, all metrics showed a steady upward trend. Qwen3-4B (Baseline) achieves an average F1 score of 0.2078, significantly outperforming the 0.5B and 1.8B models. This demonstrates that models with medium-sized parameters possess stronger semantic understanding and instruction following capabilities, making them suitable as the foundation for this task.
+
+(2) Overwhelming superiority of RoSA-LoRA: The proposed RoSA-LoRA framework achieves dominant performance gains. Compared to the Baseline model using the same Qwen3-4B, RoSA-LoRA improves the average F1 score by 10.87\% (0.2078 → 0.3165), representing a relative increase exceeding 50\%. 
+
+(3) Breakthrough Improvement in Hard Matching Metrics: Notably, the baseline model exhibits a consistently low hard matching F1 score (only 0.1520), reflecting the tendency of traditional fine-tuned models to generate format errors (e.g., missing delimiters) when producing complex quadruplets. In contrast, RoSA-LoRA significantly boosts hard-matching F1 to 0.2645. This result powerfully demonstrates that introducing structural constraints enables the model not only to comprehend semantics but also to strictly adhere to the syntactic norm of “commented object|argument|target audience|hate speech indicator,” effectively resolving the “format collapse” challenge in generative extraction.
+
+\subsection{Melting Analysis Experiment}
+
+% --- 图片插入开始 ---
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{images/Melting Experiment Score Distribution by Different Combinations.png}
+    \caption{Melting Experiment Score Distribution by Different Combinations.}
+    \label{fig:melting}
+\end{figure}
+% --- 图片插入结束 ---
+
+To further investigate the mechanism of each optimization component within the RoSA-LoRA framework, we conducted a stepwise ablation study on the Qwen3-4B base model. The results are shown in Figure~\ref{fig:melting}. Through in-depth analysis of the data in Figure~\ref{fig:melting}, we found that:
+
+(1) \textbf{The structure-aware loss} ($\mathcal{L}_{\text{Struct}}$) \textbf{is pivotal for enhancing core metrics:} After introducing $\mathcal{L}_{\text{Struct}}$ alone, the model's average F1 score surged to 0.2944, contributing over 80\% of the total gain. More importantly, hard-match F1 achieved a qualitative leap (from 0.1520 to 0.2510). This validates our hypothesis: by imposing high-weight penalties on delimiters (e.g., |, [SEP]) and key labels, the model rapidly learns and solidifies output formats, thereby converting numerous samples incorrectly classified as negative due to ``format errors'' into correct predictions.
+
+(2) \textbf{Focal Loss} ($\mathcal{L}_{\text{Focal}}$) \textbf{deepens semantic understanding:} While hard match improvement was limited after introducing $\mathcal{L}_{\text{Focal}}$, soft match F1 significantly increased to 0.3090. This indicates Focal Loss effectively directs the model's attention toward ambiguous hate samples (hard samples) that are difficult to distinguish. Even when the model exhibits slight boundary misclassification (resulting in failed hard matching), its accuracy in identifying core hate categories and target groups (soft matching core) is substantially strengthened.
+
+(3) \textbf{Synergistic Gains from Label Smoothing and Consistency Regularization:} Group-Aware Label Smoothing ($\mathcal{L}_{\text{Smooth}}$) and R-Drop Consistency Regularization ($\mathcal{L}_{\text{KL}}$) contributed performance improvements of 1.9\% and 0.8\%, respectively. While individually less pronounced than the previous two, they functioned as critical ``stabilizers'' within the Full model. By suppressing the model's overconfidence in long-tail categories and enhancing robustness against adversarial perturbations, they enabled RoSA-LoRA to ultimately surpass the 0.31 threshold, achieving dual optimization in structural compliance and semantic generalization.
+
+In summary, the significant advantage of the RoSA-LoRA framework does not stem from improvements in a single technical aspect, but rather from the synergistic optimization of syntactic structure and semantic understanding through a multi-objective composite loss function. This ``dual-focused'' training strategy fortifies the `skeleton' of output format through structural constraints while enriching the ``flesh'' of fine-grained semantics via difficult example mining and consistency regularization. Consequently, the model achieves deep perception and robust reasoning for complex hate speech semantics while ensuring output normativity.
+
+\subsection{Error Analysis and Case Studies}
+
+Although the RoSA-LoRA framework achieves significant improvements in both hard-matching and soft-matching metrics, it still exhibits limitations when encountering certain highly challenging and ambiguous samples. To explore the boundaries of the model's capabilities, we conducted a systematic categorization and qualitative analysis of error samples within the test set. Overall, thanks to the stringent constraints imposed by the quadruple structure-aware loss ($\mathcal{L}_{\text{Struct}}$), syntactic errors prevalent in baseline models—such as ``format collapse'' and missing delimiters—have been substantially reduced. As shown in Figure~\ref{fig:error}, the current error distribution exhibits a pronounced semantic trend, primarily concentrated on the precise delineation of argument boundaries and the deep understanding of implicit pragmatics such as irony and metaphor. This reveals the cognitive reasoning challenges that remain in this task.
+
+% --- 图片插入开始 ---
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.9\linewidth]{images/Error Type Distribution.png}
+    \caption{Error Type Distribution.}
+    \label{fig:error}
+\end{figure}
+% --- 图片插入结束 ---
+
+(1) Argument boundary ambiguity is the primary reason hard matches yield lower scores than soft matches. While models can accurately pinpoint the core areas of hate speech when extracting “arguments,” they tend to preserve complete semantic segments when capturing specific start and end positions, rather than the minimal phrases required by human annotations. For example, given the input “He's just a female boxer, and his boxing skills are formidable,” the standard answer's argument is the concise “female boxer.” The model, however, tends to output the full phrase including the sarcastic addition: “female boxer, and his boxing skills are formidable.” While this “redundant extraction” shows no semantic deviation—explaining our high soft-matching scores—it is flagged as incorrect under strict string-exact-match criteria. This highlights the trade-off challenge for generative models between “semantic completeness” and “annotation conciseness.”
+
+(2) Confusion between sentiment polarity and hate categories poses another major challenge. Despite incorporating Focal Loss to focus on difficult samples, the model remains susceptible to misdirection by strong negative emotion words in contexts lacking explicit group-specific terms (e.g., geographic or racial references). For instance, when processing general insults like “You're really mentally ill,” the model may erroneously elevate them to hate speech (False Positive). Additionally, when extracting the target of comments, the model occasionally overlooks restrictive modifiers—such as simplifying “southern little potato” to “little potato”—blurring the direction of hate. This indicates that Qwen3-4B still requires improved sensitivity to attributive modifiers during its transition from coarse-grained entity recognition to fine-grained phrase extraction.
+
+(3) When processing complex long sentences containing multiple independent targets of attack, the model still exhibits omissions in multi-target joint extraction. Although structured instructions compelled the model to learn using delimiters, constrained by the lightweight model's limited long-context attention capacity, it occasionally “misses the mark” when the latter part of the sentence contains subtle hostility or niche slang (e.g., “flattering the haters”). This leads to premature termination after generating the first quadruplet.
+
+Based on the above analysis, I believe the fundamental reason for the model's overall low F1 score lies in the inherent complexity of the task itself. The model must simultaneously excel in understanding nuanced semantics, processing multi-target sentences, and precisely defining textual boundaries—a formidable challenge for current model capabilities. Precise extraction of argument boundaries, in particular, represents the most critical area requiring focused future research. Despite the less-than-ideal absolute scores, this experiment successfully establishes a baseline and profoundly illuminates the challenges within this research domain. It provides clear direction for subsequent improvements, such as designing more effective prompting strategies, incorporating external knowledge, and refining model architectures to enhance boundary perception.
+
+
+\section{Conclusion and Limitation}
+This paper addresses the challenges of semantic ambiguity, diverse textual disguises, and long-tail sample distribution prevalent in hate speech within Chinese social media environments. It proposes an end-to-end structured detection framework based on the Qwen3-4B lightweight large model and RoSA-LoRA (Robust \& Structure-Aware LoRA) fine-tuning technology. This framework not only inherits the foundational model's robust general semantic understanding capabilities but also, through parameter-efficient adaptation strategies, effectively breaks the traditional generative model's dilemma of simultaneously addressing “format collapse” and “semantic generalization” in complex information extraction tasks.
+
+By introducing an innovative quadruple structure-aware loss, we successfully internalized the model's adherence to syntactic structures into differentiable gradient supervision signals. This fundamentally curbs common low-level errors during generation—such as missing delimiters and misaligned labels—achieving a qualitative leap in hard-matching F1 scores reflecting structural integrity. Simultaneously, by combining Focal Loss for dynamic weighting of difficult samples with R-Drop's consistency regularization strategy, we effectively reshaped the model's feature space. This significantly enhanced robustness against adversarial variants like irony, sarcastic undertones, and pinyin/character splitting, enabling precise and stable extraction of fine-grained hate elements with low resource consumption.
+
+Although RoSA-LoRA significantly outperforms baseline models across key metrics, in-depth error analysis reveals room for improvement in refining semantic boundaries and comprehensively parsing complex, multi-objective long texts. Future research will focus on two primary directions: First, exploring Retrieval-Augmented Generation (RAG) mechanisms to dynamically integrate external knowledge bases, enabling real-time updates on internet slang and subcultural contexts to mitigate the model's “knowledge cutoff” and cognitive lag regarding niche terminology. Second, introducing reinforcement learning from human feedback (RLHF) \cite{Christiano2017RLHF} to further align the model's judgment boundaries with those of human reviewers regarding hate speech, thereby reducing ambiguous misclassifications. This approach aims to build a more intelligent, explainable, and continuously evolving Chinese online public opinion governance system, providing robust technical support for maintaining a clear and healthy cyberspace.
+
+
+% Bibliography entries for the entire Anthology, followed by custom entries
+%\bibliography{custom,anthology-overleaf-1,anthology-overleaf-2}
+
+% Custom bibliography entries only
+\bibliography{custom}
+
+\appendix
+
+
+
+\end{document}

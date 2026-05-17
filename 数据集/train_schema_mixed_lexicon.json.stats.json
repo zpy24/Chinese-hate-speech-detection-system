@@ -1,0 +1,21 @@
+{
+  "input_files": [
+    "数据集\\train_augmented_instruction.json",
+    "STATE-ToxiCN-main\\data\\train.json"
+  ],
+  "output_file": "数据集\\train_schema_mixed_lexicon.json",
+  "samples_in": 11224,
+  "samples_out": 7253,
+  "samples_skipped": 3971,
+  "dedupe_by": "content_output",
+  "total_quads": 8610,
+  "multi_group_quads": 800,
+  "use_lexicon": true,
+  "lexicon_hits": 2732,
+  "issue_counts": {
+    "quad_1_non_hate_quad_with_hate_group": 38,
+    "quad_2_non_hate_quad_with_hate_group": 10,
+    "quad_2_too_few_fields": 2,
+    "quad_2_unknown_hateful": 2
+  }
+}

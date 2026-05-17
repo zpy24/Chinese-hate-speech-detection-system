@@ -1,0 +1,12 @@
+{
+  "input_file": "数据集\\train_augmented_instruction.json",
+  "output_file": "数据集\\train_schema_lexicon.json",
+  "samples_in": 4800,
+  "samples_out": 4800,
+  "samples_skipped": 0,
+  "total_quads": 5633,
+  "multi_group_quads": 534,
+  "use_lexicon": true,
+  "lexicon_hits": 1830,
+  "issue_counts": {}
+}

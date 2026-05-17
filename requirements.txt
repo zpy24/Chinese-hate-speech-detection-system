@@ -1,0 +1,9 @@
+transformers>=4.30.0
+datasets
+accelerate
+torch>=1.12
+peft
+scikit-learn
+tqdm
+faiss-cpu; platform_system != 'Windows'
+# On Windows, use: pip install faiss-cpu-binary or skip and use scikit-learn's NN
